@@ -5,11 +5,13 @@ C++20 实现的单线程、确定性、正确性优先的单标的限价订单�
 L4：OUCH 4.2 / SoupBinTCP 3.00 下单链路（订单网关、单线程 epoll 模拟交易所、锁步与进程内逐位相同）与 tick-to-trade 测量。
 目标：价格-时间优先撮合、可复现回放与快照、严格测试（差分 / Golden / Sanitizer / TSan / fuzz）、可审计的基准。
 
+**English overview:** An experimental C++20 trading-system prototype covering deterministic matching, Nasdaq ITCH market-data replay, SPSC pipelines, pre-trade risk checks, and simulated OUCH/SoupBinTCP order entry. Benchmarks are environment-specific; this is not a production trading system. Development used substantial AI coding assistance; see [AI_USAGE.md](AI_USAGE.md) for the contribution and verification record.
+
 ## 关键数字
 
 > **测量环境**：标"本机"的墙钟数字测于作者本机 WSL2（i7-12700H，2026-11-05，3 次运行的中位数；BENCHMARK §13.1 / §14.1 / §15.1，
 > 日志在 `MODULE_NOTES/evidence/local_wsl2_2026-11-05/`）；标"云端"的测于云端 4 vCPU 容器，只验证方法，尚未在本机复测。
-> 指令数与正确性数字与机器无关。复测（WSL 中、仓库根目录）：
+> 确定性校验结果应保持一致；指令数比较需固定编译器、构建配置及测量工具。复测（WSL 中、仓库根目录）：
 >
 > ```bash
 > cmake --preset gcc-release && cmake --build --preset gcc-release && taskset -c 2,4 build/gcc-release/bench/lob_itch_bench --messages 1000000 --reps 5
@@ -212,9 +214,7 @@ CMake 选项 `LOB_BASELINE`（默认 `OFF`）选择 Session 的实现：`OFF` �
 `ON` 编译 `src/io/baseline/session.cpp`——标签 `m6-baseline` 中 `src/io/session.cpp` 的逐字节副本。两者只有这一个文件不同。
 `lob_bench` 的 CSV 中 `env,lob_baseline` 行记录所用实现（0 / 1）。
 
-以下命令与本文件其余命令一样，在 **WSL/Linux shell** 中、仓库根目录下运行（工具链只安装在 WSL 中；
-Windows PowerShell 里没有 `cmake`）。从 PowerShell 运行时用 `wsl` 包装，例如：
-`wsl -e bash -lc "cd /mnt/g/学习资料/quant && cmake -S . -B build/l2-optimized -G Ninja -DCMAKE_BUILD_TYPE=Release -DLOB_BASELINE=OFF"`。
+以下命令在 **WSL/Linux shell** 中、仓库根目录下运行。Windows 用户请先进入 WSL，再切换到自己的仓库目录。
 
 优化版（默认）：
 
