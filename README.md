@@ -44,7 +44,7 @@ C++20 实现的单线程、确定性、正确性优先的单标的限价订单�
 | L3' 阶段 1 行情层：SPSC、ITCH 5.0 解码、`md::Book`、缺口恢复、fuzz / 截断 | ✅ 2026-11-04（[MODULE_NOTES/L3.md](MODULE_NOTES/L3.md)） |
 | L3' 阶段 2 流水线与延迟：解码线程 → SPSC → 订单簿线程、延迟瀑布、零分配、异步日志 | ✅ 2026-11-04（BENCHMARK §13） |
 | L3' 阶段 3 策略与风控：CRTP 策略、事前风控与熔断、L1 引擎上的两种成交模型、回放 == 流水线 | ✅ 2026-11-04（BENCHMARK §14） |
-| L3' 阶段 4 工程化：CI（六预设 + TSan + cachegrind 指令数门槛）、文档 | ✅ 2026-11-04（[docs/INTERVIEW_QA.md](docs/INTERVIEW_QA.md)） |
+| L3' 阶段 4 工程化：CI（六预设 + TSan + cachegrind 指令数门槛）、文档 | ✅ 2026-11-04 |
 | L3' 追加：交易状态感知（Trading Action / System Event，D-054） | ✅ 2026-11-04 |
 | L3' 真实数据验证：Nasdaq 2019-01-30 全天，AAPL，流式不落盘 | ✅ 2026-11-04：0 次 Stale、0 次锁定 / 交叉，开盘未误判；停牌恢复路径未覆盖（AAPL 当天无停牌），见 [MODULE_NOTES/L3.md](MODULE_NOTES/L3.md) |
 | L3' 恢复交易宽限（D-055，真实数据驱动） | ✅ 2026-11-04：SXTC 两次 LULD 暂停恢复时原规则误判 Stale；加宽限后全天 Live，流水线 / 单线程哈希一致 |
@@ -183,7 +183,7 @@ CMake 选项 `LOB_BASELINE`（默认 `OFF`）选择 Session 的实现：`OFF` �
 
 以下命令与本文件其余命令一样，在 **WSL/Linux shell** 中、仓库根目录下运行（工具链只安装在 WSL 中；
 Windows PowerShell 里没有 `cmake`）。从 PowerShell 运行时用 `wsl` 包装，例如：
-`wsl -e bash -lc "cd /mnt/g/学习资料/quant && cmake -S . -B build/l2-optimized -G Ninja -DCMAKE_BUILD_TYPE=Release -DLOB_BASELINE=OFF"`。
+`wsl -e bash -lc "cmake -S . -B build/l2-optimized -G Ninja -DCMAKE_BUILD_TYPE=Release -DLOB_BASELINE=OFF"`。
 
 优化版（默认）：
 
@@ -270,7 +270,6 @@ scripts/fuzz_itch.sh 60
 - [BENCHMARK.md](BENCHMARK.md) — 基准方法与实测结果
 - [MODULE_NOTES/](MODULE_NOTES/) — 各模块技术说明与修改任务
 - [AI_USAGE.md](AI_USAGE.md) — AI 参与情况披露
-- [docs/INTERVIEW_QA.md](docs/INTERVIEW_QA.md) — L3' 设计问答（memory order、确定性、延迟测量、缺口恢复、风控、指令数门槛）与 10 道追问
 
 ## 目录结构
 
@@ -283,7 +282,7 @@ cmake/                  警告与 Sanitizer 配置
 scripts/check.sh        全预设构建 + 测试
 scripts/mutation/       模块变异测试脚本
 apps/                   lob_replay（回放 / 恢复 / 校验 CLI）、lob_itch（L3' ITCH 回放）
-docs/                   面试问答
+docs/                   项目文档
 .github/workflows/      CI
 testkit/                测试基础设施（仅测试构建）、长跑工具 lob_soak、命令生成器 lob_gen_commands
 tests/golden/           Golden 场景（命令、日志、快照）
