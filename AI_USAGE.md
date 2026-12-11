@@ -1,6 +1,10 @@
-# AI_USAGE
+# Development contributions and verification / 开发贡献与验证
 
-本项目在 AI 编码助手 Claude（Anthropic，经 Claude Code）的参与下开发。本文件按模块如实记录分工，随每个模块更新。
+本项目为 AI 辅助开发的实验性交易系统。Claude（Anthropic，经 Claude Code）承担了大量架构草拟、实现、测试和文档工作；项目作者负责范围设定、阶段验收要求、若干设计选择及合并决策，具体分工见下方逐阶段记录。
+
+**Verification boundary:** Recorded automated tests and benchmarks demonstrate the behavior of the tested implementation under stated conditions. They do not establish independent human authorship or completed manual review. Unchecked review items remain unverified; no new human-review completion is asserted here.
+
+以下保留原有逐阶段记录。已移出公开主分支的复习资料仍可能出现在历史记录中的文件名引用中。
 
 ## 记录约定
 
