@@ -15,6 +15,12 @@ add_test(NAME bench.smoke COMMAND lob_bench --quick)
 add_executable(lob_itch_bench itch_bench.cpp)
 target_link_libraries(lob_itch_bench PRIVATE lob::sim lob::testkit lob_project_options)
 add_test(NAME itch_bench.smoke COMMAND lob_itch_bench --quick)
+add_test(NAME itch_bench.zero_reps COMMAND lob_itch_bench --quick --reps 0)
+add_test(NAME itch_bench.partial_number COMMAND lob_itch_bench --quick --messages 50x)
+add_test(NAME itch_bench.short_stream COMMAND lob_itch_bench --quick --messages 1)
+add_test(NAME itch_bench.missing_path COMMAND lob_itch_bench --quick --write)
+set_tests_properties(itch_bench.zero_reps itch_bench.partial_number
+  itch_bench.short_stream itch_bench.missing_path PROPERTIES WILL_FAIL TRUE)
 
 # L3' stage 4: fixed workloads for the cachegrind instruction-count gate.
 add_executable(lob_itch_icount itch_icount.cpp)
