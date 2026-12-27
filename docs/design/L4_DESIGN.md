@@ -1,6 +1,6 @@
 # L4 设计：下单链路与 tick-to-trade
 
-> 状态：**已确认**（2026-11-05，作者回复"按推荐走"：§6 的 1–4 全部采用推荐方案；第 5 点 PR #5 已在 CI 通过后合并）。
+> 状态：**已实现，差异见 §7**（2026-11-05）。
 > 范围：OUCH 子集编解码、SoupBinTCP 会话层（客户端 + 服务端）、单线程 epoll 模拟交易所、
 > 接在现有风控之后的客户端订单网关、锁步 / 自由运行两种验证模式、tick-to-trade 测量。
 > 不改动 L1 冻结的 `core / book / engine / io`；撮合仍用现有 `MatchingEngine`（通过 L3' 的 `SimExchange`）。
@@ -352,7 +352,7 @@ AwaitLogin ─'L' 合法─▶ LoggedIn ─'O' / 断开 / 15 s 无接收 / 协�
 | **L4.3** | 模拟交易所：`OuchServer` sans-IO 核心（账户、令牌表、改单链、`SimExchange`、自己的 `FeedHandler`、限流、断线撤单、日志）+ 单线程 epoll 驱动 | `include/lob/net/{ouch_server,epoll_server,socket}.hpp`、`src/net/*.cpp`、`apps/lob_ouch_server.cpp`、`tests/ouch_server_test.cpp`、`tests/net_loopback_test.cpp` | 规范 §2.2 改单四种结局、重复令牌忽略、撤单幂等、限流 `x`、断线撤单 `Z` 各有具名测试；回环集成测试（标签 `network`） |
 | **L4.4** | 客户端订单网关（令牌生成与持久化启动序号、映射表、每单状态机、断线重连与重发规则）+ `TradingStage<S, Ex>` 抽象 + 撤全部规范化顺序 | `include/lob/gateway/{gateway,gateway_exchange}.hpp`、`src/gateway/*.cpp`、`include/lob/sim/trading.hpp`（只加模板参数）、`tests/gateway_test.cpp` | §2.3 每个转换具名测试；非法回报 → 熔断；`TradingStage<S>` 默认实例的指令数门槛不退化（> +2% 即失败） |
 | **L4.5** | 锁步协调与哈希一致；自由运行不变量 + 记录 / 重放；故障注入（断线、重连、限流） | `include/lob/net/lockstep.hpp`、`tests/lockstep_test.cpp`、`tests/freerun_test.cpp`（标签 `concurrency`，进 TSan） | 锁步：多份输入 × 两种成交模型 × 单线程 / 流水线哈希逐位相同；自由运行：不变量全过、日志重放逐位复现；`check.sh --tsan` 全绿 |
-| **L4.6** | tick-to-trade 测量工具与报告；文档 | `bench/tick_to_trade.cpp`（`lob_t2t`）、`BENCHMARK.md` §15、`DECISIONS.md` D-059 起、`MODULE_NOTES/L4.md`、`ARCHITECTURE.md`、`README.md`、`docs/INTERVIEW_QA.md`（新增 6–8 题）、`AI_USAGE.md` | T1–T5 分开报告 p50/p99/p99.9，扣计时开销、标环境；可选真实 ITCH 输入（只给命令，数据不入库）→ 开 PR → CI → 合并 |
+| **L4.6** | tick-to-trade 测量工具与报告；文档 | `bench/tick_to_trade.cpp`（`lob_t2t`）、`BENCHMARK.md` §15、`DECISIONS.md` D-059 起、`MODULE_NOTES/L4.md`、`ARCHITECTURE.md`、`README.md`、`AI_USAGE.md` | T1–T5 分开报告 p50/p99/p99.9，扣计时开销、标环境；可选真实 ITCH 输入（只给命令，数据不入库）→ 开 PR → CI → 合并 |
 
 拟新增的决策（编号在实现时确定）：OUCH 4.2 子集与字段约定；sans-IO 会话层；服务端自带行情订单簿 + `SimExchange`；控制通道与屏障定义的静默；
 撤全部按 `client_id` 升序；限流回 `Rejected 'x'`、撤单不限流；断线撤单原因码 `Z`；断线后默认不重发新单、以登录后第一个服务端心跳判定重放结束；tick-to-trade 的定义与样本口径。
@@ -362,17 +362,12 @@ AwaitLogin ─'L' 合法─▶ LoggedIn ─'O' / 断开 / 15 s 无接收 / 协�
 
 ---
 
-## 6. 需要作者确认的点（2026-11-05 已全部按推荐确认）
+## 6. 已确认的设计选择（2026-11-05）
 
-1. **OUCH 4.2**（推荐）还是 5.0。
-2. **撤全部的顺序规范化为 `client_id` 升序**：会改变 L3' 已记录的部分交易哈希（只在同时撤多笔时），属于 L3' 代码；同意后在 DECISIONS 记录前后哈希。
-   不同意的替代方案：网关复刻 `SimExchange` 的"首个空槽"分配规则——可行但脆弱（两边的释放时机必须完全一致）。
-3. **断线后默认不重发新单**（重发不会重复，但单子已按过时行情决定；用"登录后第一个服务端心跳 = 重放结束"判定未到达的新单）——
-   还是默认按规范的"全部可安全重发"也重发新单（两者都实现，只问默认值）。
-4. 锁步模式的控制通道放在同进程（SPSC + eventfd，服务端与客户端两个线程）：锁步只是验证模式，不需要跨进程；
-   `lob_ouch_server` 另提供独立进程运行方式，用于手工 / 自由运行的回环测试与 tick-to-trade 测量。
-5. 分支：设计文档提交在当前开发分支 `claude/l3-market-pipeline-system-xozfcf`，它也是 PR #5 的分支（PR #5 尚未合并）。
-   建议先合并 PR #5，L4 实现从合并后的 main 重新起这条分支；否则 L4 的提交会进入 PR #5。
+1. 下单协议选用 OUCH 4.2。
+2. 批量撤单按 `client_id` 升序执行，避免依赖网关与模拟交易所的空槽分配顺序。
+3. 断线后默认不重发新单，避免根据过时行情下单。登录后的第一个服务端心跳标记重放结束。
+4. 锁步控制通道位于同一进程（SPSC + eventfd，客户端和服务端各一线程）。独立服务进程未实现。
 
 ---
 
@@ -385,6 +380,6 @@ AwaitLogin ─'L' 合法─▶ LoggedIn ─'O' / 断开 / 15 s 无接收 / 协�
 3. **只在我方有在途订单时才把行情事件发给交易所**（锁步）：没有订单就不可能成交，屏障数随之减少；锁步结果不变（逐位相同）。
 4. **独立进程的 `lob_ouch_server` 未实现**（§5 L4.3）：两个进程需要共享行情（组播），列入未来计划 L5（未实施）。
 5. **tick-to-trade 的"先发后做"**（§3.1）：本帧订单发出之后才转发行情、读回报；并增加"本帧第一条消息"的口径（做市改价先撤后挂）。
-   交易所服务端增加可选的忙轮询（`busy_poll`），实测回环的主要代价是唤醒对端线程（BENCHMARK §15）。
+   交易所服务端增加可选的忙轮询（`busy_poll`），唤醒成本的结论仅适用于云端 VM（本机对照见 BENCHMARK §15.1）。
 6. **客户端会话增加终态 `Failed`**（Login Accepted 的序号或会话与请求不符），不自动重连（§2.5 原文的"告警 + 熔断"）。
 7. OUCH 消息结构体的字母字段默认为空格（全 NUL 在线上非法）。

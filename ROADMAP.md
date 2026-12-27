@@ -116,7 +116,7 @@ Golden Test 依赖文本格式，格式稳定后再固化。
 
 **阶段 4 工程化与文档**
 - [x] CI：六预设 + TSan；固定编译器版本的 cachegrind 指令数回归门槛，基线更新流程写明；墙钟基准只在本地。
-- [x] DECISIONS、MODULE_NOTES/L3.md、ARCHITECTURE、README（数字标注"待本机复测"）、AI_USAGE、docs/INTERVIEW_QA.md。
+- [x] DECISIONS、MODULE_NOTES/L3.md、ARCHITECTURE、README、AI_USAGE。
 
 ### 2.4 Level 4（下单链路与 tick-to-trade）
 
@@ -130,7 +130,7 @@ Golden Test 依赖文本格式，格式稳定后再固化。
 - [x] L4.3 模拟交易所服务端：会话层 + OUCH + `SimExchange`（L1 撮合引擎），断线撤单、限流，单线程 epoll（`lob_net_tests` 26 项 + `lob_net_loopback_tests` 7 项（回环 TCP，进 TSan）；独立进程版 `lob_ouch_server` 未实现：两个进程需要行情分发，列入未来计划 L5，D-064）
 - [x] L4.4 客户端订单网关：令牌映射、每单状态机、防重复报单、断线重连；`TradingStage<S, Ex>`（`lob_gateway_tests` 27 项；撤全部按 `client_id` 升序 D-059，已记录哈希均未改变）
 - [x] L4.5 锁步模式哈希与进程内一致；自由运行不变量 + 记录 / 重放；TSan（`lob_lockstep_tests` 5 项：锁步两种模型 × 单线程 / 流水线逐位相同；自由运行不变量、两端重放、断线 ×3、交易所限流）
-- [x] L4.6 tick-to-trade（进程内 / 回环分开，p50/p99/p99.9，扣计时开销，标环境）；文档（`lob_t2t`，BENCHMARK §15；D-059–D-064、MODULE_NOTES/L4、ARCHITECTURE §4.2、INTERVIEW_QA §8、AI_USAGE、README）；PR #6 → CI → 合并（2026-11-05）
+- [x] L4.6 tick-to-trade（进程内 / 回环分开，p50/p99/p99.9，扣计时开销，标环境）；文档（`lob_t2t`，BENCHMARK §15；D-059–D-064、MODULE_NOTES/L4、ARCHITECTURE §4.2、AI_USAGE、README）；PR #6 → CI → 合并（2026-11-05）
 
 ### 2.5 未来计划（未实施）
 
