@@ -19,6 +19,9 @@ add_test(NAME itch_bench.zero_reps COMMAND lob_itch_bench --quick --reps 0)
 add_test(NAME itch_bench.partial_number COMMAND lob_itch_bench --quick --messages 50x)
 add_test(NAME itch_bench.short_stream COMMAND lob_itch_bench --quick --messages 1)
 add_test(NAME itch_bench.missing_path COMMAND lob_itch_bench --quick --write)
+add_test(NAME itch_bench.zero_pace COMMAND lob_itch_bench --quick --pace-ns 0)
+add_test(NAME itch_bench.large_pace COMMAND lob_itch_bench --quick --pace-ns 18446744073709551615)
+set_tests_properties(itch_bench.zero_pace itch_bench.large_pace PROPERTIES WILL_FAIL TRUE TIMEOUT 10)
 set_tests_properties(itch_bench.zero_reps itch_bench.partial_number
   itch_bench.short_stream itch_bench.missing_path PROPERTIES WILL_FAIL TRUE)
 

@@ -1,6 +1,6 @@
 # Reproducing the measurements
 
-Start from the [Release build](../README.md#build-and-run) and run commands from the repository root in Bash. Use fresh output directories. The examples below keep new measurements separate from the committed evidence.
+Start from the [Release build](../README.md#build-and-run) and run commands from the repository root in Bash. Use fresh output directories. The L2 driver recreates `build/l2-optimized` and `build/l2-baseline`. Keep personal files outside those folders. Historical `evidence_m*.sh` scripts regenerate tracked logs and remove build trees. Run those only in a disposable checkout. The examples below keep new measurements separate from the committed evidence.
 
 ## Replay without a download
 

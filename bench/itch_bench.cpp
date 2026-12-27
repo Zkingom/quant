@@ -128,7 +128,13 @@ int main(int argc, char** argv) {
   std::printf("stream: %zu messages, %zu bytes, seed %llu, %d instruments (target SYM1)\n", o.messages,
               stream.size(), static_cast<unsigned long long>(o.seed), gp.instruments);
 
-  const auto pace_ticks = static_cast<std::uint64_t>(static_cast<double>(o.pace_ns) / clock.ns_per_tick);
+  const double interval = static_cast<double>(o.pace_ns) / clock.ns_per_tick;
+  // A zero tick interval selects saturation. Keep the entire paced run representable.
+  if (!(interval >= 1.0 && interval * static_cast<double>(o.messages) < 0x1p64)) {
+    std::fprintf(stderr, "--pace-ns outside the supported tick range for this stream\n");
+    return 2;
+  }
+  const auto pace_ticks = static_cast<std::uint64_t>(interval);
   struct Mode { const char* name; bool pipelined; std::uint64_t pace; };
   const Mode modes[] = {{"single", false, 0}, {"pipeline", true, 0}, {"paced", true, pace_ticks}};
   std::vector<ModeResult> results;

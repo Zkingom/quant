@@ -5,7 +5,7 @@
 # writes everything plus a summary to OUT_DIR. Run inside WSL/Linux from any
 # directory.
 #
-# Usage: scripts/l2_reproduce.sh [OUT_DIR]      (default MODULE_NOTES/evidence/L2/reproduce)
+# Usage: scripts/l2_reproduce.sh [OUT_DIR]      (new or empty directory, default under build/)
 #   QUICK=1 scripts/l2_reproduce.sh /tmp/x      smoke run: 1 pair, short streams (not a result)
 # Environment: CXX (default g++), BENCH_CPU (default 2), RUNS (default 5).
 #
@@ -18,7 +18,8 @@
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
-OUT=${1:-MODULE_NOTES/evidence/L2/reproduce}
+mkdir -p build || exit 1
+OUT=${1:-$(mktemp -d build/l2-results.XXXXXX)} || exit 1
 QUICK=${QUICK:-0}
 CXX=${CXX:-g++}
 CPU=${BENCH_CPU:-2}
@@ -32,8 +33,11 @@ BASE=build/l2-baseline
 die() { echo "l2_reproduce: FAILED: $*" >&2; exit 1; }
 stage() { echo "== [$(date -u +%H:%M:%S)] $*"; }
 
-rm -rf "$OUT"
-mkdir -p "$OUT"
+mkdir -p -- "$OUT" || die "cannot create $OUT"
+# Reject populated destinations, including dotfiles. Never clear a caller's directory.
+contents=$(find -H "$OUT" -mindepth 1 -maxdepth 1 -print -quit) || die "cannot inspect $OUT"
+[ -z "$contents" ] || die "output directory must be empty: $OUT"
+echo "Writing results to $OUT"
 start=$(date +%s)
 
 stage "1/4 build (CXX=$CXX, from empty build directories)"
