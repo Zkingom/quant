@@ -11,13 +11,13 @@ CPU=${BENCH_CPU:-2}
 WORK=${BENCH_WORK:-$HOME/lob_bench_ab}
 ROOT=$(git rev-parse --show-toplevel)
 build() {  # build REV DIR
-  rm -rf "$2"
+  if [ -e "$2" ] || [ -L "$2" ]; then echo "worktree path already exists: $2" >&2; exit 1; fi
   git -C "$ROOT" worktree add --detach "$2" "$1" > /dev/null 2>&1 || { echo "worktree $1 failed"; exit 1; }
   cmake -S "$2" -B "$2/b" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++ > /dev/null \
     && cmake --build "$2/b" --target lob_bench > /dev/null || { echo "build $1 failed"; exit 1; }
 }
-build "$REV_A" $WORK/A
-build "$REV_B" $WORK/B
+build "$REV_A" "$WORK/A"
+build "$REV_B" "$WORK/B"
 mkdir -p "$OUT/A" "$OUT/B"
 {
   echo "A=$REV_A $(git -C "$ROOT" rev-parse --short "$REV_A")"
@@ -26,9 +26,9 @@ mkdir -p "$OUT/A" "$OUT/B"
   uname -srm; grep -m1 "model name" /proc/cpuinfo
 } > "$OUT/compare_info.txt"
 for i in $(seq 1 "$RUNS"); do
-  taskset -c "$CPU" $WORK/A/b/bench/lob_bench "$@" > "$OUT/A/run_$i.csv" 2> "$OUT/A/run_$i.err" || exit 1
-  taskset -c "$CPU" $WORK/B/b/bench/lob_bench "$@" > "$OUT/B/run_$i.csv" 2> "$OUT/B/run_$i.err" || exit 1
+  taskset -c "$CPU" "$WORK/A/b/bench/lob_bench" "$@" > "$OUT/A/run_$i.csv" 2> "$OUT/A/run_$i.err" || exit 1
+  taskset -c "$CPU" "$WORK/B/b/bench/lob_bench" "$@" > "$OUT/B/run_$i.csv" 2> "$OUT/B/run_$i.err" || exit 1
   echo "pair $i done"
 done
-git -C "$ROOT" worktree remove --force $WORK/A
-git -C "$ROOT" worktree remove --force $WORK/B
+git -C "$ROOT" worktree remove --force "$WORK/A"
+git -C "$ROOT" worktree remove --force "$WORK/B"

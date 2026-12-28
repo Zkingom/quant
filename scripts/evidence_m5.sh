@@ -25,8 +25,15 @@ if [ "${RESUME:-0}" = "1" ]; then
   [ "$(cat "$E/tree_hash")" = "$(tree_hash)" ] || die "source tree changed since the run started; run fresh"
   echo "# resumed: $(date -u +%Y-%m-%dT%H:%M:%SZ) (tree hash unchanged: $(cat "$E/tree_hash"))" >> "$E/environment.txt"
 else
-  rm -rf "$E"
-  mkdir -p "$E"
+  case "$E" in
+    MODULE_NOTES/evidence/M5|MODULE_NOTES/evidence/M6/regression)
+      rm -rf -- "$E" || die "cannot reset evidence directory" ;;
+    *)
+      mkdir -p -- "$E" || die "cannot create evidence directory"
+      contents=$(find -H "$E" -mindepth 1 -maxdepth 1 -print -quit) || die "cannot inspect $E"
+      [ -z "$contents" ] || die "custom evidence directory must be empty" ;;
+  esac
+  mkdir -p -- "$E" || die "cannot create evidence directory"
   tree_hash > "$E/tree_hash"
   {
     echo "# captured: $(date -u +%Y-%m-%dT%H:%M:%SZ)  base commit: $(git rev-parse --short HEAD) (+ working tree, tree hash $(cat "$E/tree_hash"))"

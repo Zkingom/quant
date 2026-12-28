@@ -127,29 +127,6 @@ id=6 side=SELL price=150 qty=1001 -> QUANTITY_TOO_LARGE
 - 未运行 clang-tidy / clang-format（当前未配置）。
 - 变异测试为手工抽样 3 例，非系统性变异测试工具的结果。
 
-## 7. 修改任务（供独立练习；只给需求与验收，不给实现）
-
-**T1-1 拒单原因的单一真源。** 增加 `constexpr std::array all_reject_reasons()`（或等价机制），
-让 `RejectReason.StringsAreStableAndUnique` 遍历它而不是手写数量 8。
-验收：新增一个枚举量但不更新该数组时，至少有一个测试或 `static_assert` 失败；现有 29 个测试仍通过。
-
-**T1-2 最小交易单位（lot size）。** 在 `EngineConfig` 增加 `lot_size ≥ 1`，新增拒单原因 `QUANTITY_NOT_MULTIPLE_OF_LOT`，
-插在校验顺序 `quantity ≤ max` 之后。
-验收：`lot_size=1` 时行为与现在完全一致；`lot_size=10` 时 `quantity=10/20` 通过、`15` 拒绝、`1001`（>max）仍报 `QUANTITY_TOO_LARGE`；
-`validate_config` 拒绝 `lot_size ≤ 0` 以及 `lot_size > max_order_quantity`；校验顺序测试相应扩展。
-
-**T1-3 结构化配置错误。** 把 `validate_config` 的错误从字符串改为 `enum class ConfigError` + 异常携带该枚举（或返回 `std::optional<ConfigError>`），
-测试改为比较枚举而不是子串匹配。
-验收：`test_config.cpp` 中不再出现 `.find(`；每条约束一个枚举值且有对应测试。
-
-**T1-4 放开负价格（D-009 的反向实验）。** 允许 `min_price ≤ 0`，名义金额约束改为基于 `max(|min_price|, |max_price|)`。
-验收：`min_price=-100, max_price=100` 通过且 `-100/0/100` 价格合法；`min_price=INT64_MIN` 被拒绝（取绝对值会溢出）；
-`NewOrder{}` 的默认价格 0 在这种配置下不再必拒——需要在测试中显式记录这一语义变化。
-
-**T1-5 强类型实验（D-002 的备选）。** 在独立分支上把 `Price`/`Quantity` 改为不可隐式互转的包装类型。
-验收：`static_assert(!std::is_convertible_v<Quantity, Price>)` 成立；全部测试通过；
-在 MODULE_NOTES 中记录改动行数和调用点可读性的前后对比，作为 D-002 复审输入。
-
 ## 8. 总结
 
 - **已验证能力**：类型与命令定义；配置 6 条约束及其报告顺序；5 种无状态拒单及其顺序；溢出检查算术的边界；GCC/Clang × Debug/Release/Sanitizer 均通过。

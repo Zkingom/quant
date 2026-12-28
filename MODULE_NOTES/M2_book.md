@@ -69,7 +69,7 @@ Locator      { Side side; Price price; PriceLevel* level; std::list<RestingOrder
 
 ## 5. 关键函数实现逻辑
 
-### 5.1 `add` → `insert`（[order_book.cpp:56](../src/book/order_book.cpp:56)、[order_book.cpp:86](../src/book/order_book.cpp:86)）
+### 5.1 `add` → `insert`（[order_book.cpp:56](../src/book/order_book.cpp#L56)、[order_book.cpp:86](../src/book/order_book.cpp#L86)）
 
 ```
 add(order, seq)
@@ -87,7 +87,7 @@ add(order, seq)
 步骤 4、5 放在最后，所以任何失败都不需要回滚计数。
 `Locator.order = std::prev(level.orders.end())` 在步骤 2 成功后立即取得，此时它正是刚插入的节点。
 
-### 5.2 `fill_front`（[order_book.cpp:119](../src/book/order_book.cpp:119)）
+### 5.2 `fill_front`（[order_book.cpp:119](../src/book/order_book.cpp#L119)）
 
 ```
 fill_front(side, qty)
@@ -109,18 +109,18 @@ fill_front(side, qty)
 易错点：`Fill` 必须在 `pop_front` 之前构造，`index_.erase` 必须在 `pop_front` 之前执行（它读 `maker.id`）。
 注释标出了每个引用开始悬空的位置；ASan 构建会捕获任何越过这些点的访问。
 
-### 5.3 `cancel`（[order_book.cpp:153](../src/book/order_book.cpp:153)）
+### 5.3 `cancel`（[order_book.cpp:153](../src/book/order_book.cpp#L153)）
 
 `Locator` 先**按值拷贝**，因为随后要删除它所在的索引项；然后：减层总量 → 删链表节点 → 删索引项 → 若层空，按价格删层。
 所有操作都不分配内存，函数声明为 `noexcept`；分配注入测试在"首次分配即失败"的条件下验证了这一点（分配计数 0）。
 
-### 5.4 `find_invariant_violation`（[order_book.cpp:237](../src/book/order_book.cpp:237)）
+### 5.4 `find_invariant_violation`（[order_book.cpp:237](../src/book/order_book.cpp#L237)）
 
 逐侧、逐层、逐单遍历；对每一单通过 `index_.find(id)` 取得索引项，比较**侧、价、层指针、节点地址**四项。
 由于每个索引项指向唯一的节点地址，遍历中匹配到的索引项两两不同；再加上"匹配数 = 索引项总数"，即得双射。
 求和用 `checked_add`：损坏状态下（订单数可能超过配置上限）也不会触发有符号溢出 UB——这条分支本身有 Tamper Test 覆盖。
 
-### 5.5 移动操作（[order_book.cpp:26](../src/book/order_book.cpp:26)、[order_book.cpp:38](../src/book/order_book.cpp:38)）
+### 5.5 移动操作（[order_book.cpp:26](../src/book/order_book.cpp#L26)、[order_book.cpp:38](../src/book/order_book.cpp#L38)）
 
 见 §6。
 
@@ -240,30 +240,6 @@ GCC/Clang 的 ASan 构建中同样通过（修复 nothrow 形式后，见 D-016�
 | 部分成交 | 保持队列位置 | `PartialFillKeepsQueuePosition` |
 | `depth(side, 0)` | 空结果 | `BestPricesFollowPricePriority` |
 | 非法 `Side` 传给查询 | **未定义为错误**：按卖方处理（前置条件违反，不检查） | 未测（契约外） |
-
-## 10. 修改任务（供独立练习；只给需求与验收，不给实现）
-
-**T2-1 保持队列位置的减量（amend down）。** 新增 `reduce(OrderId id, Quantity new_remaining)`：
-把挂单剩余量减少到 `new_remaining`，保持其队列位置（真实交易所的常见规则：减量不丢优先级，增量要丢）。
-验收：减量后该单仍在同一位置、层总量同步；`new_remaining` 不在 `(0, 当前剩余)` 内时为契约违反且簿不变；
-ID 不存在返回"未找到"（自行设计返回类型并说明理由）；分配注入测试断言其分配次数为 0；
-参考模型实现同一操作，差分测试加入该操作并增加对应覆盖计数器（> 0）。
-
-**T2-2 一侧总量。** 新增 `side_quantity(Side)`，O(1) 返回一侧全部挂单剩余量之和（增量维护，不得遍历）。
-验收：不变量检查增加该项，并配一个 Tamper Test；差分测试每步与参考模型的线性求和比较；
-在 MODULE_NOTES 中论证为什么它不会溢出（引用配置约束）。
-
-**T2-3 撤单清空层的 O(1)。** 让"撤掉层内最后一单"不再需要按价格 `erase(key)`（当前 O(log L)，见 D-014），
-同时不得引入运行期比较器分支。
-验收：现有 76 个测试全部通过；分配次数断言不变；在 DECISIONS 中新增条目比较方案前后的代码复杂度，
-并说明在没有基准数据前是否值得合入（允许结论为"不合入"）。
-
-**T2-4 契约检查的编译期开关。** 增加 CMake 选项（默认开启）在构建期关闭 `OrderBook` 的契约检查，作为 L2 实验的准备。
-验收：开启时行为不变；关闭时，契约类测试以 `GTEST_SKIP` 明确跳过而不是失败，其余测试全部通过；
-`scripts/check.sh` 的六个预设仍使用默认（开启）；文档写明关闭后哪些保证不再成立。
-
-**T2-5 差分测试中途移动。** 在差分驱动中每隔随机步数把簿移动构造到新对象、再随机地移动赋值回来，然后继续运行。
-验收：同样 20 个种子全部通过；新增"移动次数"覆盖计数器且 > 0；被移动后的源对象在每次移动后都通过不变量检查且为空。
 
 ## 11. 总结
 

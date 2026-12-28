@@ -19,9 +19,11 @@
 // message per NS; the queue hop approaches the cross-core hand-off cost).
 
 #include <algorithm>
+#include <charconv>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "lob/pipeline/pipeline.hpp"
@@ -61,17 +63,40 @@ int main(int argc, char** argv) {
   Options o;
   for (int i = 1; i < argc; ++i) {
     const std::string k = argv[i];
-    auto val = [&] { return i + 1 < argc ? std::string(argv[++i]) : std::string("0"); };
-    if (k == "--messages") o.messages = std::stoull(val());
-    else if (k == "--seed") o.seed = std::stoull(val());
-    else if (k == "--reps") o.reps = std::stoi(val());
-    else if (k == "--pace-ns") o.pace_ns = std::stoull(val());
-    else if (k == "--write") o.write = val();
-    else if (k == "--quick") { o.messages = 20000; o.reps = 1; }
-    else { std::fprintf(stderr, "unknown option %s\n", k.c_str()); return 2; }
+    if (k == "--quick") {
+      o.messages = 20000;
+      o.reps = 1;
+      continue;
+    }
+    if (++i >= argc || argv[i][0] == '\0' || std::string_view(argv[i]).starts_with("--")) {
+      std::fprintf(stderr, "missing value for %s\n", k.c_str());
+      return 2;
+    }
+    const std::string_view value{argv[i]};
+    if (k == "--write") {
+      o.write = value;
+      continue;
+    }
+    auto parse = [value](auto& dest) {
+      const auto* end = value.data() + value.size();
+      const auto result = std::from_chars(value.data(), end, dest);
+      return result.ec == std::errc{} && result.ptr == end;
+    };
+    if (k == "--messages" && parse(o.messages)) continue;
+    if (k == "--seed" && parse(o.seed)) continue;
+    if (k == "--reps" && parse(o.reps) && o.reps > 0) continue;
+    if (k == "--pace-ns" && parse(o.pace_ns)) continue;
+    std::fprintf(stderr, "invalid option or value: %s %s\n", k.c_str(), argv[i]);
+    return 2;
   }
 
   tk::GeneratorParams gp;
+  // Six session events plus one directory and one trading action per symbol.
+  const auto minimum = 6U + 2U * static_cast<std::size_t>(gp.instruments);
+  if (o.messages < minimum) {
+    std::fprintf(stderr, "--messages must be at least %zu\n", minimum);
+    return 2;
+  }
   gp.seed = o.seed;
   gp.messages = o.messages;
   const tk::Buf stream = tk::generate_stream(gp);
@@ -103,7 +128,13 @@ int main(int argc, char** argv) {
   std::printf("stream: %zu messages, %zu bytes, seed %llu, %d instruments (target SYM1)\n", o.messages,
               stream.size(), static_cast<unsigned long long>(o.seed), gp.instruments);
 
-  const auto pace_ticks = static_cast<std::uint64_t>(static_cast<double>(o.pace_ns) / clock.ns_per_tick);
+  const double interval = static_cast<double>(o.pace_ns) / clock.ns_per_tick;
+  // A zero tick interval selects saturation. Keep the entire paced run representable.
+  if (!(interval >= 1.0 && interval * static_cast<double>(o.messages) < 0x1p64)) {
+    std::fprintf(stderr, "--pace-ns outside the supported tick range for this stream\n");
+    return 2;
+  }
+  const auto pace_ticks = static_cast<std::uint64_t>(interval);
   struct Mode { const char* name; bool pipelined; std::uint64_t pace; };
   const Mode modes[] = {{"single", false, 0}, {"pipeline", true, 0}, {"paced", true, pace_ticks}};
   std::vector<ModeResult> results;

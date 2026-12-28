@@ -45,7 +45,7 @@ scripts/mutation/{mutate,m2_book,m3_engine}.py, scripts/evidence_m3.sh
 
 ## 4. 关键实现
 
-### 4.1 `process(NewOrder)`（[matching_engine.cpp:44](../src/engine/matching_engine.cpp:44)）
+### 4.1 `process(NewOrder)`（[matching_engine.cpp:44](../src/engine/matching_engine.cpp#L44)）
 
 ```
 准备（只读）
@@ -79,18 +79,18 @@ scripts/mutation/{mutate,m2_book,m3_engine}.py, scripts/evidence_m3.sh
 - **`last_seq_` 逐事件更新**：如果在提交中途抛出，`last_seq_` 恰好等于已追加的最后一个事件，不变量 I2 与 A1 都继续成立。
 - **`Accepted` 先于成交写出**：订单一旦通过校验即被受理；之后发生的任何事都由后续事件描述。
 
-### 4.2 `plan_match`（[matching_engine.cpp:133](../src/engine/matching_engine.cpp:133)）
+### 4.2 `plan_match`（[matching_engine.cpp:133](../src/engine/matching_engine.cpp#L133)）
 
 按优先级遍历对手侧，遇到第一个不可成交的价格即停止（之后的都更差），或在剩余量归零时停止。
 对每个被触及的 maker 计 `q = min(剩余, maker 剩余)`、成交数 +1、若 `q == maker 剩余` 则完全成交数 +1。
 它与提交阶段的循环计算的是同一序列：两者之间簿没有被修改，且两者都按 M2 的优先级顺序访问 maker。
 
-### 4.3 `process(CancelOrder)`（[matching_engine.cpp:154](../src/engine/matching_engine.cpp:154)）
+### 4.3 `process(CancelOrder)`（[matching_engine.cpp:154](../src/engine/matching_engine.cpp#L154)）
 
 `id == 0` → `INVALID_ORDER_ID`；不在簿中 → `UNKNOWN_ORDER_ID`；否则 seq 检查与容量预留后调用 `noexcept` 的 `book_.cancel`，
 追加 `Cancelled(Requested)`。成功路径在预留之后不可能失败，所以撤单是强保证。
 
-### 4.4 事件容量 `ensure_capacity`（[matching_engine.cpp:25](../src/engine/matching_engine.cpp:25)）
+### 4.4 事件容量 `ensure_capacity`（[matching_engine.cpp:25](../src/engine/matching_engine.cpp#L25)）
 
 需要扩容时取 `max(所需, 2×当前容量)`（并以 `max_size()` 为上限）。只在准备阶段调用。
 精确 `reserve(size+n)` 会让一个从不清空缓冲的调用方每条命令都重新分配一次，总复制量 O(N²)。
@@ -229,29 +229,6 @@ survivors: 0/14
 - **剩余挂单失败后调用方的处理**：引擎保证状态一致并重抛；调用方（M5 回放）如何处理（终止 / 记录后继续）尚未实现。
 - 差分测试的价格带（1..60）、容量（40）都很小，这是为了制造冲突；大规模长跑留给 M4。
 - 性能未测量：每个新订单比单遍撮合多一次 O(k) 只读遍历，代价待 M6 测量（D-019）。
-
-## 10. 修改任务（供独立练习；只给需求与验收，不给实现）
-
-**T3-1 IOC 订单。** 给 `NewOrder` 增加时效（GTC / IOC）。IOC 的剩余量不挂单，而是以新的 `CancelReason::Unfilled`（自定）撤销。
-验收：GTC 行为与现有全部测试一致；IOC 完全成交时与 GTC 事件相同；IOC 有剩余时以撤销事件结束且簿不变；
-IOC 永远不会被 `BOOK_FULL` 拒绝（论证并测试）；参考引擎与审计器同步扩展，差分测试加入 IOC 并有覆盖计数 > 0；
-分配注入测试证明 IOC 的提交阶段在预留缓冲下分配次数为 0（即 IOC 具有强保证）。
-
-**T3-2 自成交保护（STP）。** 给订单增加 `owner`，同 owner 的 taker 与 maker 不成交，采用"撤销 maker"（cancel resting）策略。
-验收：写出 STP 与价格-时间优先的交互规则（被撤 maker 后面的同价订单是否仍可成交），并为每条规则写单元测试；
-撤销 maker 产生的事件有独立原因；数量守恒在审计器中仍成立；差分测试覆盖 STP 触发次数 > 0。
-
-**T3-3 单遍撮合实验（D-019 的备选）。** 实现一个不预演的撮合版本（编译期开关），比较两种实现的事件流是否一致。
-验收：在不触发 `BOOK_FULL` 的负载上两种实现的事件流逐字节一致；书面说明单遍版本的异常保证降到哪一级、`BOOK_FULL` 规则必须如何改变；
-在 M6 完成后补充两者的实测性能对比（无数据前不得下结论）。
-
-**T3-4 拒单的 seq 策略。** 把"拒单不消耗 seq"作为配置选项实现。
-验收：默认行为不变；开启后 seq 只分配给 Accepted/Trade/Rested/Cancelled，审计器 A1 相应调整；
-在 DECISIONS 中比较两种策略对回放丢失检测的影响。
-
-**T3-5 撤单的强保证证明。** 目前撤单在空缓冲时有一次容量分配。写一个测试，证明在任意分配失败下撤单要么完全没有发生，
-要么完全发生（不存在"簿已删除订单但没有事件"的结果）。
-验收：测试使用 `tests/support/alloc_fault`，扫描所有注入点；用变异"先调用 `book_.cancel` 再预留容量"证明该测试能检出顺序错误。
 
 ## 11. 总结
 

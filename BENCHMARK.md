@@ -221,7 +221,7 @@ scripts/l2_reproduce.sh
 ```
 
 它依次执行：构建（`LOB_BASELINE=OFF/ON`，并断言缓存中的值）→ `scripts/l2_equivalence.sh` → 两种构建的 `lob_bench` 交替 5 对
-（`--filter session --reps 3` 与 `--filter engine.mixed`，同 §9）→ `scripts/l2_rss.sh`，输出写入 `MODULE_NOTES/evidence/L2/reproduce/`
+（`--filter session --reps 3` 与 `--filter engine.mixed`，同 §9）→ `scripts/l2_rss.sh`，输出默认写入 `build/` 下新建的 `l2-results.*` 目录，可传入空目录作为首个参数
 （`summary.md` 为汇总）。`QUICK=1` 只做冒烟检查。
 
 2026-10-24 的完整运行（源码 `21cc273`，73 分钟，`MODULE_NOTES/evidence/L2/reproduce/summary.md`）复现了本节与 §9 的结论：
@@ -416,6 +416,14 @@ decode 33 087 523、book 115 912 230、trading 263 082 714（200 000 条，种�
 交易状态感知（D-054）之后的基线：decode 33 494 621（+1.23%）、book 118 826 882（+2.51%）、trading 264 163 217（+0.41%）；
 负载摘要也变了（合成流加入了 S / H 阶段消息），按基线更新流程在同一提交中更新。本节其余墙钟数字测于该改动之前，未重测。
 之后的更新：恢复宽限（D-055）book 120 136 961（+1.10%）、trading 265 133 535（+0.37%）；共享订单池（D-056）book 121 259 455（+0.93%）、trading 266 259 590（+0.42%）；decode 保持 33 494 621。当前基线以 `bench/icount_baseline.txt` 为准。
+
+**CI 工具链迁移**：Ubuntu 24.04 的 glibc 包从 `2.39-0ubuntu8.9` 更新至 `2.39-0ubuntu8.13` 后，旧基线触发版本保护（退出码 3）。
+[运行 48704151666](https://github.com/Zkingom/quant/actions/runs/48704151666) 与
+[运行 48704218866](https://github.com/Zkingom/quant/actions/runs/48704218866) 的 icount 日志中，三个负载的摘要均与旧基线一致，
+两次测得相同的 Ir 值（decode 33 494 621、book 121 724 746、trading 265 152 072）。新基线直接取这两次运行的输出。
+GCC、Valgrind 和 2% 门槛不变。不同工具链的数据不用于推断性能变化。
+随后 [PR 运行](https://github.com/Zkingom/quant/actions/runs/52110566515) 和 [push 运行](https://github.com/Zkingom/quant/actions/runs/52110529935)
+在 `2.39-0ubuntu8.14` 上复测得到相同的三项 Ir 与摘要，版本检查仍然按预期拒绝了旧环境。基线版本据此更新为 `2.39-0ubuntu8.14`。
 
 ### 14.1 本机复测（WSL2，2026-11-05）
 
